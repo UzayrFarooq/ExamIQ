@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, sp, radius, SUBJECT_CONFIG } from '../utils/theme';
+import { sp, radius, SUBJECT_CONFIG } from '../utils/theme';
+import { useTheme } from '../context/ThemeContext';
 import {
   Card,
   PillButton,
@@ -20,7 +21,6 @@ import {
 import { useApp } from '../context/AppContext';
 import { ALL_QUESTIONS, QUESTION_BANK } from '../data/questions';
 
-// ── Constants ──────────────────────────────────────────────────────
 const EXAMS = ['NEET', 'JEE', 'CUET', 'GATE', 'CAT'];
 
 const MODES = [
@@ -44,36 +44,32 @@ const MODES = [
   },
 ];
 
-// ── Component ──────────────────────────────────────────────────────
 export default function HomeScreen({ navigation }) {
+  const { colors } = useTheme();
   const { history, profile, getERCS } = useApp();
 
-  const [selectedExam, setSelectedExam] = useState('NEET');
-  const [selectedMode, setSelectedMode] = useState('mini');
+  const [selectedExam, setSelectedExam]       = useState('NEET');
+  const [selectedMode, setSelectedMode]       = useState('mini');
   const [selectedSubject, setSelectedSubject] = useState('Physics');
 
-  const ercs = getERCS();
+  const ercs     = getERCS();
   const lastTest = history[history.length - 1];
 
-  // Build the question set based on mode
   const handleStart = () => {
     let questions;
     let timeLimit;
-
     if (selectedMode === 'subject') {
       questions = QUESTION_BANK[selectedSubject] || [];
-      timeLimit = 30 * 60; // 30 minutes
+      timeLimit = 30 * 60;
     } else if (selectedMode === 'mini') {
       questions = ALL_QUESTIONS.slice(0, 24);
-      timeLimit = 45 * 60; // 45 minutes
+      timeLimit = 45 * 60;
     } else {
       questions = ALL_QUESTIONS;
-      timeLimit = 180 * 60; // 180 minutes
+      timeLimit = 180 * 60;
     }
-
     navigation.navigate('Exam', {
-      questions,
-      timeLimit,
+      questions, timeLimit,
       exam: selectedExam,
       mode: selectedMode,
       subject: selectedSubject,
@@ -81,98 +77,89 @@ export default function HomeScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.bg} />
+    <SafeAreaView style={[s.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+      <StatusBar barStyle={colors.textPrimary === '#0b0b0b' ? 'dark-content' : 'light-content'} />
 
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
+        style={s.scroll}
+        contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
       >
-
         {/* ── Header ── */}
-        <View style={styles.header}>
+        <View style={s.header}>
           <View>
-            <Text style={styles.greeting}>
+            <Text style={[s.greeting, { color: colors.textPrimary }]}>
               Hello, {profile.name.split(' ')[0]} 👋
             </Text>
-            <Text style={styles.subGreeting}>
-              {profile.exam} preparation
+            <Text style={[s.subGreeting, { color: colors.textSecondary }]}>
+              {profile.exam || profile.targetExam} preparation
             </Text>
           </View>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{profile.avatar}</Text>
+          <View style={[s.avatar, { backgroundColor: colors.accent }]}>
+            <Text style={s.avatarText}>{profile.avatar}</Text>
           </View>
         </View>
 
-        {/* ── ERCS Score Card (shows after first test) ── */}
+        {/* ── ERCS Card ── */}
         {ercs ? (
-          <View style={styles.ercsCard}>
+          <View style={[s.ercsCard, { backgroundColor: colors.primary }]}>
             <View>
-              <Text style={styles.ercsLabel}>
-                Readiness Score (ERCS)
-              </Text>
+              <Text style={s.ercsLabel}>Readiness Score (ERCS)</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                <Text style={styles.ercsValue}>{ercs}</Text>
-                <Text style={styles.ercsMax}>/900</Text>
+                <Text style={[s.ercsValue, { color: colors.bg }]}>{ercs}</Text>
+                <Text style={[s.ercsMax, { color: colors.bg, opacity: 0.5 }]}>/900</Text>
               </View>
-              <Text style={styles.ercsCategory}>
+              <Text style={[s.ercsCategory, { color: colors.bg, opacity: 0.8 }]}>
                 {ercs >= 800 ? 'Elite Candidate 🔥'
                   : ercs >= 700 ? 'Good Candidate ✅'
                   : ercs >= 600 ? 'Improving 📈'
                   : 'Needs Work 📚'}
               </Text>
             </View>
-            <View style={styles.ercsCircle}>
-              <Text style={styles.ercsCircleText}>
+            <View style={s.ercsCircle}>
+              <Text style={[s.ercsCircleText, { color: colors.bg }]}>
                 {Math.round((ercs - 300) / 6)}%
               </Text>
-              <Text style={styles.ercsCircleSub}>ready</Text>
+              <Text style={[s.ercsCircleSub, { color: colors.bg, opacity: 0.6 }]}>
+                ready
+              </Text>
             </View>
           </View>
         ) : (
-          // Welcome card before first test
-          <Card style={styles.welcomeCard}>
-            <Ionicons
-              name="analytics-outline"
-              size={32}
-              color={colors.accent}
-            />
-            <Text style={styles.welcomeTitle}>
+          <Card style={{ alignItems: 'center', paddingVertical: sp.xl, marginBottom: sp.md }}>
+            <Ionicons name="analytics-outline" size={32} color={colors.accent} />
+            <Text style={[s.welcomeTitle, { color: colors.textPrimary }]}>
               Build your readiness profile
             </Text>
-            <Text style={styles.welcomeDesc}>
+            <Text style={[s.welcomeDesc, { color: colors.textSecondary }]}>
               Take your first test to unlock your ERCS score,
               score forecast, and behavioral insights.
             </Text>
           </Card>
         )}
 
-        {/* ── Last Test Summary ── */}
+        {/* ── Last Test ── */}
         {lastTest && (
           <Card style={{ marginBottom: sp.md }}>
             <SectionLabel>Last Attempt</SectionLabel>
-            <View style={styles.lastTestRow}>
+            <View style={s.lastTestRow}>
               <View>
-                <Text style={styles.lastTestTitle}>
+                <Text style={[s.lastTestTitle, { color: colors.textPrimary }]}>
                   {lastTest.exam} · {lastTest.mode}
                 </Text>
-                <Text style={styles.lastTestMeta}>
-                  {lastTest.date} · {lastTest.correct}✓  {lastTest.wrong}✗  {lastTest.skipped}–
+                <Text style={[s.lastTestMeta, { color: colors.textSecondary }]}>
+                  {lastTest.date} · {lastTest.correct}✓  {lastTest.wrong}✗
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[
-                  styles.lastTestPct,
-                  {
-                    color: lastTest.pct >= 60 ? colors.success
-                      : lastTest.pct >= 40 ? colors.warning
-                      : colors.danger
-                  }
-                ]}>
+                <Text style={[s.lastTestPct, {
+                  color: lastTest.pct >= 60 ? colors.success
+                    : lastTest.pct >= 40 ? colors.warning
+                    : colors.danger,
+                }]}>
                   {lastTest.pct}%
                 </Text>
-                <Text style={styles.lastTestScore}>
+                <Text style={[s.lastTestScore, { color: colors.textMuted }]}>
                   {lastTest.score}/{lastTest.maxScore} marks
                 </Text>
               </View>
@@ -181,9 +168,7 @@ export default function HomeScreen({ navigation }) {
         )}
 
         {/* ── Exam Selector ── */}
-        <SectionLabel style={{ marginTop: sp.sm }}>
-          Select Exam
-        </SectionLabel>
+        <SectionLabel style={{ marginTop: sp.sm }}>Select Exam</SectionLabel>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -208,15 +193,20 @@ export default function HomeScreen({ navigation }) {
               key={mode.id}
               onPress={() => setSelectedMode(mode.id)}
               style={[
-                styles.modeCard,
-                selectedMode === mode.id && styles.modeCardActive,
+                s.modeCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: selectedMode === mode.id ? colors.accent : colors.border,
+                  backgroundColor: selectedMode === mode.id ? colors.accent + '15' : colors.surface,
+                },
               ]}
               activeOpacity={0.8}
             >
-              {/* Icon */}
               <View style={[
-                styles.modeIcon,
-                selectedMode === mode.id && { backgroundColor: colors.accent },
+                s.modeIcon,
+                {
+                  backgroundColor: selectedMode === mode.id ? colors.accent : colors.surfaceAlt,
+                },
               ]}>
                 <Ionicons
                   name={mode.icon}
@@ -224,47 +214,42 @@ export default function HomeScreen({ navigation }) {
                   color={selectedMode === mode.id ? '#fff' : colors.textSecondary}
                 />
               </View>
-
-              {/* Text */}
               <View style={{ flex: 1, marginLeft: sp.md }}>
                 <Text style={[
-                  styles.modeLabel,
-                  selectedMode === mode.id && { color: colors.accent },
+                  s.modeLabel,
+                  { color: selectedMode === mode.id ? colors.accent : colors.textPrimary },
                 ]}>
                   {mode.label}
                 </Text>
-                <Text style={styles.modeDesc}>{mode.desc}</Text>
+                <Text style={[s.modeDesc, { color: colors.textSecondary }]}>
+                  {mode.desc}
+                </Text>
               </View>
-
-              {/* Checkmark when selected */}
               {selectedMode === mode.id && (
-                <Ionicons
-                  name="checkmark-circle"
-                  size={20}
-                  color={colors.accent}
-                />
+                <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
               )}
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* ── Subject Selector (only for subject mode) ── */}
+        {/* ── Subject Selector ── */}
         {selectedMode === 'subject' && (
           <View style={{ marginBottom: sp.lg }}>
             <SectionLabel>Subject</SectionLabel>
             <View style={{ flexDirection: 'row', gap: sp.sm }}>
               {Object.keys(QUESTION_BANK).map(subj => {
-                const sc = SUBJECT_CONFIG[subj];
+                const sc     = SUBJECT_CONFIG[subj];
                 const active = selectedSubject === subj;
                 return (
                   <TouchableOpacity
                     key={subj}
                     onPress={() => setSelectedSubject(subj)}
                     style={[
-                      styles.subjectBtn,
-                      active
-                        ? { backgroundColor: sc.bg, borderColor: sc.color }
-                        : { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                      s.subjectBtn,
+                      {
+                        backgroundColor: active ? sc.bg : colors.surfaceAlt,
+                        borderColor: active ? sc.color : colors.border,
+                      },
                     ]}
                     activeOpacity={0.8}
                   >
@@ -282,32 +267,26 @@ export default function HomeScreen({ navigation }) {
           </View>
         )}
 
-        {/* ── Recent History ── */}
+        {/* ── History ── */}
         {history.length > 1 && (
           <View style={{ marginBottom: sp.xl }}>
-            <View style={styles.historyHeader}>
-              <SectionLabel style={{ marginBottom: 0 }}>
-                Recent Attempts
-              </SectionLabel>
+            <View style={s.historyHeader}>
+              <SectionLabel style={{ marginBottom: 0 }}>Recent Attempts</SectionLabel>
               <TouchableOpacity onPress={() => navigation.navigate('Analytics')}>
-                <Text style={styles.viewAll}>View all →</Text>
+                <Text style={[s.viewAll, { color: colors.accent }]}>View all →</Text>
               </TouchableOpacity>
             </View>
-
             {history.slice(-3).reverse().map(h => (
-              <View key={h.id} style={styles.historyRow}>
-                <View style={[
-                  styles.historyDot,
-                  {
-                    backgroundColor: h.pct >= 60 ? colors.success
-                      : h.pct >= 40 ? colors.warning
-                      : colors.danger,
-                  },
-                ]} />
-                <Text style={styles.historyLabel} numberOfLines={1}>
+              <View key={h.id} style={[s.historyRow, { borderBottomColor: colors.border }]}>
+                <View style={[s.historyDot, {
+                  backgroundColor: h.pct >= 60 ? colors.success
+                    : h.pct >= 40 ? colors.warning
+                    : colors.danger,
+                }]} />
+                <Text style={[s.historyLabel, { color: colors.textSecondary }]} numberOfLines={1}>
                   {h.exam} · {h.mode} · {h.date}
                 </Text>
-                <Text style={styles.historyScore}>
+                <Text style={[s.historyScore, { color: colors.textPrimary }]}>
                   {h.score}/{h.maxScore}
                 </Text>
               </View>
@@ -318,8 +297,8 @@ export default function HomeScreen({ navigation }) {
         {/* ── Start Button ── */}
         <PrimaryButton
           label={`Start ${
-            selectedMode === 'full' ? 'Full Mock' :
-            selectedMode === 'mini' ? 'Mini Mock' :
+            selectedMode === 'full'    ? 'Full Mock' :
+            selectedMode === 'mini'    ? 'Mini Mock' :
             selectedSubject + ' Test'
           } →`}
           onPress={handleStart}
@@ -331,223 +310,39 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
-// ── Styles ─────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  scroll: {
-    flex: 1,
-  },
-  content: {
-    padding: sp.xl,
-  },
-
-  // Header
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: sp.xl,
-  },
-  greeting: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  subGreeting: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#fff',
-  },
-
-  // ERCS Card
-  ercsCard: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.lg,
-    padding: sp.lg,
-    marginBottom: sp.md,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  ercsLabel: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.6)',
-    marginBottom: 4,
-  },
-  ercsValue: {
-    fontSize: 36,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  ercsMax: {
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.4)',
-    marginBottom: 4,
-  },
-  ercsCategory: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.8)',
-    marginTop: 4,
-  },
-  ercsCircle: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ercsCircleText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  ercsCircleSub: {
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.6)',
-  },
-
-  // Welcome card
-  welcomeCard: {
-    alignItems: 'center',
-    paddingVertical: sp.xl,
-    marginBottom: sp.md,
-  },
-  welcomeTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    marginTop: sp.md,
-    textAlign: 'center',
-  },
-  welcomeDesc: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: sp.sm,
-    lineHeight: 20,
-  },
-
-  // Last test
-  lastTestRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  lastTestTitle: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: colors.textPrimary,
-  },
-  lastTestMeta: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  lastTestPct: {
-    fontSize: 26,
-    fontWeight: '700',
-  },
-  lastTestScore: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-
-  // Mode cards
-  modeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: sp.md,
-    marginBottom: sp.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  modeCardActive: {
-    borderColor: colors.accent,
-    backgroundColor: '#f0f5ff',
-  },
-  modeIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modeLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  modeDesc: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-
-  // Subject buttons
-  subjectBtn: {
-    flex: 1,
-    paddingVertical: sp.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-
-  // History
-  historyHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: sp.sm,
-  },
-  viewAll: {
-    fontSize: 12,
-    color: colors.accent,
-  },
-  historyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: sp.sm + 2,
-    borderBottomWidth: 0.5,
-    borderBottomColor: colors.border,
-    gap: sp.sm,
-  },
-  historyDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    flexShrink: 0,
-  },
-  historyLabel: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    flex: 1,
-  },
-  historyScore: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: colors.textPrimary,
-  },
+const s = StyleSheet.create({
+  safe:           { flex: 1 },
+  scroll:         { flex: 1 },
+  content:        { padding: sp.xl },
+  header:         { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: sp.xl },
+  greeting:       { fontSize: 22, fontWeight: '700' },
+  subGreeting:    { fontSize: 13, marginTop: 2 },
+  avatar:         { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  avatarText:     { fontSize: 14, fontWeight: '700', color: '#fff' },
+  ercsCard:       { borderRadius: radius.lg, padding: sp.lg, marginBottom: sp.md, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  ercsLabel:      { fontSize: 11, color: 'rgba(255,255,255,0.6)', marginBottom: 4 },
+  ercsValue:      { fontSize: 36, fontWeight: '700' },
+  ercsMax:        { fontSize: 16, marginBottom: 4 },
+  ercsCategory:   { fontSize: 13, marginTop: 4 },
+  ercsCircle:     { width: 70, height: 70, borderRadius: 35, backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', justifyContent: 'center' },
+  ercsCircleText: { fontSize: 18, fontWeight: '700' },
+  ercsCircleSub:  { fontSize: 10 },
+  welcomeTitle:   { fontSize: 16, fontWeight: '600', marginTop: sp.md, textAlign: 'center' },
+  welcomeDesc:    { fontSize: 13, textAlign: 'center', marginTop: sp.sm, lineHeight: 20 },
+  lastTestRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  lastTestTitle:  { fontSize: 14, fontWeight: '500' },
+  lastTestMeta:   { fontSize: 12, marginTop: 2 },
+  lastTestPct:    { fontSize: 26, fontWeight: '700' },
+  lastTestScore:  { fontSize: 11, marginTop: 2 },
+  modeCard:       { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: sp.md, marginBottom: sp.sm, borderWidth: 1 },
+  modeIcon:       { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  modeLabel:      { fontSize: 14, fontWeight: '600' },
+  modeDesc:       { fontSize: 12, marginTop: 2 },
+  subjectBtn:     { flex: 1, paddingVertical: sp.sm, borderRadius: radius.md, borderWidth: 1, alignItems: 'center' },
+  historyHeader:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: sp.sm },
+  viewAll:        { fontSize: 12 },
+  historyRow:     { flexDirection: 'row', alignItems: 'center', paddingVertical: sp.sm + 2, borderBottomWidth: 0.5, gap: sp.sm },
+  historyDot:     { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
+  historyLabel:   { fontSize: 13, flex: 1 },
+  historyScore:   { fontSize: 13, fontWeight: '500' },
 });
