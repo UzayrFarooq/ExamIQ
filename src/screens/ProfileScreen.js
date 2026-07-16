@@ -17,6 +17,7 @@ import { sp, radius, SUBJECT_CONFIG } from '../utils/theme';
 import { useTheme } from '../context/ThemeContext';
 import { Card, SectionLabel, ProgressBar, PrimaryButton, SecondaryButton } from '../components/UI';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 
 const EXAM_OPTIONS = [
   { id: 'NEET', label: 'NEET', desc: 'Medical entrance',     icon: 'medkit-outline' },
@@ -128,6 +129,7 @@ function EditProfileModal({ visible, profile, onSave, onClose }) {
 export default function ProfileScreen() {
   const { colors, isDark, themeMode, toggleTheme } = useTheme();
   const { history, profile, updateProfile, clearAllData, getERCS } = useApp();
+  const { signOut } = useAuth();
   const [showEdit, setShowEdit] = useState(false);
 
   const ercs          = getERCS();
@@ -288,10 +290,18 @@ export default function ProfileScreen() {
         </Card>
 
         {/* Reset */}
-        <TouchableOpacity onPress={clearAllData} style={s.resetBtn}>
-          <Ionicons name="trash-outline" size={16} color={colors.danger} />
-          <Text style={[s.resetBtnText, { color: colors.danger }]}>Reset all data</Text>
-        </TouchableOpacity>
+       <TouchableOpacity onPress={clearAllData} style={s.resetBtn}>
+        <Ionicons name="trash-outline" size={16} color={colors.danger} />
+        <Text style={[s.resetBtnText, { color: colors.danger }]}>Reset all data</Text>
+       </TouchableOpacity>
+
+       <TouchableOpacity
+         onPress={signOut}
+         style={[s.resetBtn, { marginTop: 0 }]}
+       >
+        <Ionicons name="log-out-outline" size={16} color={colors.textSecondary} />
+        <Text style={[s.resetBtnText, { color: colors.textSecondary }]}>Sign out</Text>
+      </TouchableOpacity>
 
       </ScrollView>
 

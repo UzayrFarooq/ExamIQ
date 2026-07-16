@@ -6,23 +6,22 @@ import React, {
   useEffect,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../lib/supabase';
+import {
+  loadProfile,
+  saveProfile,
+  saveTestResult,
+  loadTestResults,
+} from '../lib/db';
 
 const AppContext = createContext(null);
 
-// ─────────────────────────────────────────────────────────────────
-// STORAGE KEYS
-// One key per piece of data we want to persist
-// ─────────────────────────────────────────────────────────────────
 const KEYS = {
-  HISTORY:    '@examiq_history',
-  PROFILE:    '@examiq_profile',
-  ONBOARDED:  '@examiq_onboarded',
+  HISTORY:   '@examiq_history',
+  PROFILE:   '@examiq_profile',
+  ONBOARDED: '@examiq_onboarded',
 };
 
-// ─────────────────────────────────────────────────────────────────
-// DEFAULT PROFILE
-// Used when app is opened for the first time
-// ─────────────────────────────────────────────────────────────────
 const DEFAULT_PROFILE = {
   name:        'Your Name',
   targetExam:  'NEET',
@@ -33,94 +32,123 @@ const DEFAULT_PROFILE = {
 };
 
 export function AppProvider({ children }) {
-  const [history, setHistory]   = useState([]);
-  const [profile, setProfile]   = useState(DEFAULT_PROFILE);
-
-  // Track whether we've finished loading from storage
-  // We don't render children until this is true
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [history, setHistory]           = useState([]);
+  const [profile, setProfile]           = useState(DEFAULT_PROFILE);
+  const [isLoaded, setIsLoaded]         = useState(false);
   const [hasOnboarded, setHasOnboarded] = useState(false);
-  // ── Load saved data when app opens ─────────────────────────
-  // Runs once on mount
+  const [userId, setUserId]             = useState(null);
+
+  // ── Load data on mount ──────────────────────────────────────
   useEffect(() => {
-    loadFromStorage();
+    initializeData();
   }, []);
 
-  const completeOnboarding = useCallback(async () => {
-    try {
-      await AsyncStorage.setItem(KEYS.ONBOARDED, 'true');
-      setHasOnboarded(true);
-    } catch (error) {
-      console.log('Onboarding save error:', error);
-    }
+  // Listen for auth changes — reload data when user logs in
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        if (session?.user) {
+          setUserId(session.user.id);
+          await syncFromSupabase(session.user.id);
+        } else {
+          // User logged out — clear everything
+          setUserId(null);
+          setHistory([]);
+          setProfile(DEFAULT_PROFILE);
+          setHasOnboarded(false);
+        }
+      }
+    );
+    return () => subscription.unsubscribe();
   }, []);
 
-const loadFromStorage = async () => {
+  const initializeData = async () => {
     try {
+      // Check local storage first for instant load
       const [savedHistory, savedProfile, savedOnboarded] = await Promise.all([
         AsyncStorage.getItem(KEYS.HISTORY),
         AsyncStorage.getItem(KEYS.PROFILE),
         AsyncStorage.getItem(KEYS.ONBOARDED),
       ]);
 
-      if (savedHistory)   setHistory(JSON.parse(savedHistory));
-      if (savedProfile)   setProfile(JSON.parse(savedProfile));
+      if (savedHistory) setHistory(JSON.parse(savedHistory));
+      if (savedProfile) setProfile(JSON.parse(savedProfile));
       if (savedOnboarded) setHasOnboarded(true);
+      else setHasOnboarded(false);
+
+      // Then sync from Supabase if user is logged in
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        setUserId(session.user.id);
+        await syncFromSupabase(session.user.id);
+      }
 
     } catch (error) {
-      console.log('Storage load error:', error);
+      console.log('Init error:', error);
     } finally {
       setIsLoaded(true);
     }
   };
 
-  // ── Save history to storage ───────────────────────────────
-  const saveHistory = async (newHistory) => {
+  // Sync data from Supabase → local state
+  const syncFromSupabase = async (uid) => {
     try {
-      await AsyncStorage.setItem(
-        KEYS.HISTORY,
-        JSON.stringify(newHistory)
-      );
+      const [remoteProfile, remoteHistory] = await Promise.all([
+        loadProfile(uid),
+        loadTestResults(uid),
+      ]);
+
+      if (remoteProfile) {
+        const mapped = {
+          name:        remoteProfile.name,
+          targetExam:  remoteProfile.target_exam,
+          targetYear:  remoteProfile.target_year,
+          targetScore: remoteProfile.target_score,
+          avatar:      remoteProfile.avatar,
+          exam:        remoteProfile.target_exam,
+        };
+        setProfile(mapped);
+        setHasOnboarded(remoteProfile.has_onboarded || false);
+        await AsyncStorage.setItem(KEYS.PROFILE, JSON.stringify(mapped));
+        if (remoteProfile.has_onboarded) {
+          await AsyncStorage.setItem(KEYS.ONBOARDED, 'true');
+        }
+      }
+
+      if (remoteHistory && remoteHistory.length > 0) {
+        setHistory(remoteHistory);
+        await AsyncStorage.setItem(KEYS.HISTORY, JSON.stringify(remoteHistory));
+      }
+
     } catch (error) {
-      console.log('History save error:', error);
+      console.log('Sync error:', error);
     }
   };
 
-  // ── Save profile to storage ───────────────────────────────
-  const saveProfile = async (newProfile) => {
-    try {
-      await AsyncStorage.setItem(
-        KEYS.PROFILE,
-        JSON.stringify(newProfile)
-      );
-    } catch (error) {
-      console.log('Profile save error:', error);
-    }
-  };
-
-  // ── Add a test result ─────────────────────────────────────
+  // ── Add result ──────────────────────────────────────────────
   const addResult = useCallback((result) => {
     const newEntry = {
       ...result,
       id: Date.now(),
       date: new Date().toLocaleDateString('en-IN', {
-        day:   'numeric',
-        month: 'short',
-        year:  'numeric',
+        day: 'numeric', month: 'short', year: 'numeric',
       }),
     };
 
     setHistory(prev => {
       const updated = [...prev, newEntry];
-      // Save to storage every time a new result is added
-      saveHistory(updated);
+      AsyncStorage.setItem(KEYS.HISTORY, JSON.stringify(updated));
       return updated;
     });
-  }, []);
 
-  // ── Update profile ────────────────────────────────────────
+    // Save to Supabase if logged in
+    if (userId) {
+      saveTestResult(userId, result).catch(console.log);
+    }
+  }, [userId]);
+
+  // ── Update profile ──────────────────────────────────────────
   const updateProfile = useCallback((updates) => {
-    // Auto generate avatar initials from name
     const initials = updates.name
       .trim()
       .split(' ')
@@ -135,14 +163,34 @@ const loadFromStorage = async () => {
         avatar: initials || prev.avatar,
         exam:   updates.targetExam || prev.targetExam,
       };
-      // Save to storage every time profile changes
-      saveProfile(updated);
+      AsyncStorage.setItem(KEYS.PROFILE, JSON.stringify(updated));
+
+      // Save to Supabase if logged in
+      if (userId) {
+        saveProfile(userId, updated).catch(console.log);
+      }
+
       return updated;
     });
-  }, []);
+  }, [userId]);
 
-  // ── Clear all data (useful for testing / reset) ───────────
-const clearAllData = useCallback(async () => {
+  // ── Complete onboarding ─────────────────────────────────────
+  const completeOnboarding = useCallback(async () => {
+    try {
+      await AsyncStorage.setItem(KEYS.ONBOARDED, 'true');
+      setHasOnboarded(true);
+
+      // Mark onboarded in Supabase too
+      if (userId) {
+        await saveProfile(userId, { ...profile, hasOnboarded: true });
+      }
+    } catch (error) {
+      console.log('Onboarding save error:', error);
+    }
+  }, [userId, profile]);
+
+  // ── Clear all data ──────────────────────────────────────────
+  const clearAllData = useCallback(async () => {
     try {
       await AsyncStorage.multiRemove([
         KEYS.HISTORY,
@@ -157,7 +205,7 @@ const clearAllData = useCallback(async () => {
     }
   }, []);
 
-  // ── Compute ERCS score ────────────────────────────────────
+  // ── ERCS score ──────────────────────────────────────────────
   const getERCS = useCallback(() => {
     if (history.length === 0) return null;
     const avg = history.reduce((s, h) => s + h.pct, 0) / history.length;
@@ -170,8 +218,6 @@ const clearAllData = useCallback(async () => {
     ));
   }, [history]);
 
-  // ── Don't render anything until storage is loaded ────────
-  // This prevents a flash of empty state on every app open
   if (!isLoaded) return null;
 
   return (
@@ -184,6 +230,7 @@ const clearAllData = useCallback(async () => {
       completeOnboarding,
       hasOnboarded,
       getERCS,
+      userId,
     }}>
       {children}
     </AppContext.Provider>

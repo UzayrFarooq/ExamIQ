@@ -1,12 +1,13 @@
 import React from 'react';
+import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../context/ThemeContext';
 
-import { sp } from '../utils/theme';
-import { useApp } from '../context/AppContext';
+import { useTheme } from '../context/ThemeContext';
+import { useAuth }  from '../context/AuthContext';
+import { useApp }   from '../context/AppContext';
 
 import HomeScreen        from '../screens/HomeScreen';
 import ExamScreen        from '../screens/ExamScreen';
@@ -15,6 +16,7 @@ import AnalyticsScreen   from '../screens/AnalyticsScreen';
 import ProfileScreen     from '../screens/ProfileScreen';
 import LeaderboardScreen from '../screens/LeaderboardScreen';
 import OnboardingScreen  from '../screens/OnboardingScreen';
+import AuthScreen        from '../screens/AuthScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab   = createBottomTabNavigator();
@@ -59,11 +61,7 @@ function MainTabs() {
             Profile:   focused ? 'person'    : 'person-outline',
           };
           return (
-            <Ionicons
-              name={icons[route.name]}
-              size={size}
-              color={color}
-            />
+            <Ionicons name={icons[route.name]} size={size} color={color} />
           );
         },
         tabBarActiveTintColor:   colors.accent,
@@ -90,13 +88,31 @@ function MainTabs() {
 }
 
 export default function AppNavigator() {
+  const { colors }                           = useTheme();
+  const { user, loading, signOut }           = useAuth();
   const { hasOnboarded, completeOnboarding } = useApp();
+
+  // Show spinner while checking auth state
+  if (loading) {
+    return (
+      <View style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.bg,
+      }}>
+        <ActivityIndicator size="large" color={colors.accent} />
+      </View>
+    );
+  }
 
   return (
     <NavigationContainer>
-      {hasOnboarded
-        ? <MainTabs />
-        : <OnboardingScreen onComplete={completeOnboarding} />
+      {!user
+        ? <AuthScreen />
+        : !hasOnboarded
+        ? <OnboardingScreen onComplete={completeOnboarding} />
+        : <MainTabs />
       }
     </NavigationContainer>
   );
